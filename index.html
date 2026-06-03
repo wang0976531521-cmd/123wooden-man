@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>123木頭人遊戲</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            text-align: center;
+            background-color: #f0f0f0;
+            margin: 0;
+            padding: 20px;
+            transition: background-color 0.3s ease;
+        }
+
+        /* 狀態顏色變換 */
+        body.safe { background-color: #a8e6cf; }
+        body.danger { background-color: #ff8b94; }
+
+        .container {
+            max-width: 600px;
+            margin: 50px auto;
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.1);
+        }
+
+        h1 { color: #333; }
+
+        #status {
+            font-size: 2rem;
+            font-weight: bold;
+            margin: 20px 0;
+            color: #555;
+        }
+
+        /* 進度條 */
+        .track {
+            width: 100%;
+            height: 30px;
+            background-color: #eee;
+            border-radius: 15px;
+            margin: 20px 0;
+            overflow: hidden;
+            position: relative;
+        }
+
+        #player {
+            width: 0%;
+            height: 100%;
+            background: linear-gradient(90deg, #4facfe 0%, #00f2fe 100%);
+            transition: width 0.1s ease;
+        }
+
+        .info-panel {
+            display: flex;
+            justify-content: space-around;
+            margin: 20px 0;
+            font-size: 1.2rem;
+        }
+
+        /* 按鈕樣式 */
+        button {
+            padding: 15px 40px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            border: none;
+            border-radius: 25px;
+            cursor: pointer;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            transition: all 0.2s;
+            margin: 10px;
+        }
+
+        #start-btn {
+            background-color: #4f46e5;
+            color: white;
+        }
+
+        #walk-btn {
+            background-color: #10b981;
+            color: white;
+            display: none; /* 遊戲開始才顯示 */
+        }
+
+        button:active {
+            transform: scale(0.95);
+        }
+
+        button:disabled {
+            background-color: #ccc;
+            cursor: not-allowed;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>123 木頭人 🎯</h1>
+    
+    <div id="status">準備好了嗎？</div>
+    
+    <div class="info-panel">
+        <div>剩餘時間: <span id="timer">30</span> 秒</div>
+        <div>目前進度: <span id="steps">0</span> / 100</div>
+    </div>
+
+    <div class="track">
+        <div id="player"></div>
+    </div>
+
+    <button id="start-btn" onclick="startGame()">開始遊戲</button>
+    <button id="walk-btn" onclick="walk()">前進！🏃‍♂️</button>
+</div>
+
+<script>
+    let score = 0;
+    let isGameOver = true;
+    let isSafe = true; // 鬼有沒有轉頭？ true = 安全(綠), false = 危险(紅)
+    let timeLeft = 30;
+    let gameTimer = null;
+    let ghostTimer = null;
+
+    const statusText = document.getElementById('status');
+    const stepsText = document.getElementById('steps');
+    const timerText = document.getElementById('timer');
+    const playerBar = document.getElementById('player');
+    const startBtn = document.getElementById('start-btn');
+    const walkBtn = document.getElementById('walk-btn');
+
+    // 開始遊戲
+    function startGame() {
+        score = 0;
+        timeLeft = 30;
+        isGameOver = false;
+        isSafe = true;
+        
+        stepsText.innerText = score;
+        timerText.innerText = timeLeft;
+        playerBar.style.width = '0%';
+        statusText.innerText = "1, 2, 3... 木頭人！";
+        document.body.className = 'safe';
+
+        startBtn.style.display = 'none';
+        walkBtn.style.display = 'inline-block';
+        walkBtn.disabled = false;
+
+        // 啟動倒數計時器
+        gameTimer = setInterval(() => {
+            timeLeft--;
+            timerText.innerText = timeLeft;
+            if (timeLeft <= 0) {
+                endGame(false, "時間到！你沒有在規定時間內抵達終點。");
+            }
+        }, 1000);
+
+        // 啟動鬼的轉頭機制
+        ghostLook();
+    }
+
+    // 鬼的隨機轉頭邏輯
+    function ghostLook() {
+        if (isGameOver) return;
+
+        // 隨機決定這個狀態要維持多久 (1到3秒)
+        let randomTime = Math.random() * 2000 + 1000;
+
+        ghostTimer = setTimeout(() => {
+            // 切換狀態
+            isSafe = !isSafe;
+
+            if (isSafe) {
+                statusText.innerText = "1, 2, 3... 木頭人！ (安全)";
+                document.body.className = 'safe';
+            } else {
+                statusText.innerText = "鬼轉頭了！！別動！！ 👹";
+                document.body.className = 'danger';
+            }
+
+            // 繼續循環
+            ghostLook();
+        }, randomTime);
+    }
+
+    // 玩家點擊前進
+    function walk() {
+        if (isGameOver) return;
+
+        // 如果在不安全（紅色）狀態下動了
+        if (!isSafe) {
+            endGame(false, "你動了！被鬼抓到了！💀");
+            return;
+        }
+
+        // 安全狀態下前進
+        score += 2; // 每點一次前進 2 步
+        if (score > 100) score = 100;
+        
+        stepsText.innerText = score;
+        playerBar.style.width = score + '%';
+
+        // 檢查是否到達終點
+        if (score >= 100) {
+            endGame(true, "恭喜你！成功抵達終點！ 🎉");
+        }
+    }
+
+    // 遊戲結束 (win = true/false)
+    function endGame(win, message) {
+        isGameOver = true;
+        clearInterval(gameTimer);
+        clearTimeout(ghostTimer);
+        
+        statusText.innerText = message;
+        document.body.className = win ? 'safe' : 'danger';
+        
+        walkBtn.style.display = 'none';
+        startBtn.style.display = 'inline-block';
+        startBtn.innerText = "再玩一次";
+    }
+</script>
+
+</body>
+</html>
